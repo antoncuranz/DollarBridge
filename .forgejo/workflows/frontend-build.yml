@@ -1,0 +1,51 @@
+name: Build and Push Frontend
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'frontend/**'
+      - '.forgejo/workflows/frontend-*.yml'
+      - '.forgejo/actions/frontend-checks/**'
+      - 'ci/frontend-checks.sh'
+      - 'ci/lib.sh'
+      - '.forgejo/actions/docker-image/**'
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - '.forgejo/workflows/frontend-*.yml'
+      - '.forgejo/actions/frontend-checks/**'
+      - 'ci/frontend-checks.sh'
+      - 'ci/lib.sh'
+      - '.forgejo/actions/docker-image/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # On pull requests, frontend-checks.yml already runs on its own (it is a required
+  # status check), so only gate the image on it for pushes to main.
+  checks:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.forgejo/actions/frontend-checks
+
+  build:
+    needs: checks
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.checks.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: ./.forgejo/actions/docker-image
+        with:
+          image: frontend
+          registry-token: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && secrets.REGISTRY_TOKEN || '' }}

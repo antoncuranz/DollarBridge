@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Frontend checks: run by .github/workflows/frontend-checks.yml and `make ci`.
+# Frontend checks: run by .forgejo/workflows/frontend-checks.yml and `make ci`.
 # Needs Node and the npm version from package.json → packageManager.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"

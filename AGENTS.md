@@ -13,7 +13,7 @@ docs: `backend/README.md`, `frontend/README.md`.
 | `seed.sql` | Synthetic database dump for local development (`make db`) |
 | `clone_db.sh` | Dumps the production DB (needs 1Password CLI + LAN access) into a local Postgres on port 5433 |
 | `orca.yaml` | Worktree setup for the Orca IDE (runs `make init-worktree`: installs backend and frontend dependencies) |
-| `.github/workflows/` | CI (see below) |
+| `.forgejo/workflows/` | Forgejo Actions (see below) |
 | `ci/` | Check scripts shared by the CI workflows and `make ci` |
 
 ## Prerequisites
@@ -40,8 +40,9 @@ CI (`backend-checks.yml` → `ci/backend-checks.sh`, locally `make ci-backend`) 
 
 Tests:
 
-- `tests/conftest.py` starts one `postgres:15-alpine` container per session,
-  bound to host port **5434**. Make sure that port is free.
+- Forgejo checks use a PostgreSQL service via `TEST_DATABASE_URL`. Locally,
+  `tests/conftest.py` starts one `postgres:15-alpine` container per session on
+  host port **5434** when that variable is unset.
 - Tables are created from `SQLModel.metadata` (not via Alembic) and dropped/recreated per test.
 - External services (Actual, Quiltt, exchange rates, LLM/PDF statement matching)
   are replaced by mocks in `tests/mockclients/` via FastAPI dependency overrides.
@@ -131,30 +132,33 @@ CI (`frontend-checks.yml` → `ci/frontend-checks.sh`, locally `make ci-frontend
 | `backend-checks.yml` | every PR, called by build | ruff format/lint, mypy, pytest — **required status check** "Backend checks" |
 | `frontend-checks.yml` | every PR, called by build | format, lint, test, build — **required status check** "Frontend checks" |
 | `backend-build.yml`, `frontend-build.yml`, `scripts-build.yml` | push to `main` and PRs touching the component | build the Docker image via `docker-image.yml` |
-| `docker-image.yml` | reusable | builds, scans with Grype, pushes to `ghcr.io/antoncuranz/money-tracking/<image>` |
-| `lint.yml` | every PR, push to `main` | actionlint + zizmor (workflows), hadolint (Dockerfiles) |
-| `image-cleanup.yml` | weekly, manual (dry-run by default) | deletes untagged and old `pr-*`/`sha-*` images from GHCR |
+| `.forgejo/actions/docker-image/` | shared action | builds, scans with Grype, pushes to `git.cura.nz/antoncuranz/dollar-bridge/<image>` |
+| `lint.yml` | every PR, push to `main` | jactionlint + zizmor (workflows), hadolint (Dockerfiles) |
 
 Image tags:
 
 - push to `main`: `latest`, `sha-<short sha>` (on `main`, checks must pass first)
-- pull request: `sha-<short PR head sha>`, `pr-<number>` — never `latest`.
-  PRs from forks build but don't push.
+- same-repository pull request: `sha-<short PR head sha>`, `pr-<number>`.
+  PRs from forks build and scan.
+- publishing uses the Forgejo Actions secret `REGISTRY_TOKEN`, a token for
+  `antoncuranz` with `write:package` scope.
 - The Grype scan fails the build (nothing is pushed) on **critical vulnerabilities
   that have a fix**. Usually the fix is a base image update or an OS package
   upgrade in the Dockerfile (the frontend image runs `apk upgrade` for this reason).
 
-Workflow conventions (enforced by actionlint/zizmor):
+Configure retention in the package owner's [Forgejo cleanup rules](https://forgejo.org/docs/v17.0/user/packages/#cleanup-rules). For these three container packages, apply the pattern to the full name and remove versions matching `dollar-bridge/(backend|frontend|scripts)/(pr|sha)-.+` after 28 days, keeping the 10 most recent versions per package. Preview the rule before enabling it.
 
-- Pin third-party actions to a full commit SHA with the version as a comment
-  (`uses: owner/action@<sha> # vX.Y.Z`); Renovate updates both.
+Workflow conventions (enforced by jactionlint/zizmor):
+
+- Use absolute action URLs pinned to a full commit SHA with the version as a
+  comment (`uses: https://github.com/owner/action@<sha> # vX.Y.Z`).
 - `actions/checkout` with `persist-credentials: false`.
 - Don't interpolate `${{ … }}` directly in `run:` scripts; pass values via `env:`.
-- Least-privilege `permissions:` per workflow/job.
+- Forgejo manages job token permissions. Use a scoped token for package publishing.
 
 The check workflows only set up tools and call the scripts in `ci/`; change the
 checks there, not in the YAML. `make ci` runs all of them locally, including
-`ci/repo-lint.sh` (`make ci-lint`: actionlint, zizmor, hadolint via Docker/uvx),
+`ci/repo-lint.sh` (`make ci-lint`: jactionlint, zizmor via uvx, hadolint),
 the local counterpart of `lint.yml`.
 
 Renovate (`renovate.json`) keeps dependencies up to date and automerges minor updates
@@ -166,6 +170,6 @@ once checks pass.
 
 - Backend touched → `ruff format`, then ruff check, mypy, pytest pass.
 - Frontend touched → `npm run format`, then `npm run lint`, `npm test`, `npm run build` pass.
-- Workflows or Dockerfiles touched → actionlint, zizmor, hadolint pass.
+- Workflows or Dockerfiles touched → jactionlint, zizmor, hadolint pass.
 - Model changed → add an Alembic migration.
 - Dependency changed → lockfile (`uv.lock` / `package-lock.json`) updated and committed.

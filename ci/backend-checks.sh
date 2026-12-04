@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Backend checks: run by .github/workflows/backend-checks.yml and `make ci`.
-# Needs uv; pytest needs Docker (testcontainers binds host port 5434).
+# Backend checks: run by .forgejo/workflows/backend-checks.yml and `make ci`.
+# Needs uv. Pytest uses TEST_DATABASE_URL or starts PostgreSQL with testcontainers.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 cd "$(dirname "$0")/../backend"

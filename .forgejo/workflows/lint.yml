@@ -1,0 +1,51 @@
+name: Repository lint
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  jactionlint:
+    name: jactionlint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install jactionlint
+        shell: bash
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/jdx/jactionlint/1342457921f4894b882889c5beaa42ff39d417e4/scripts/download-jactionlint.bash -o "$RUNNER_TEMP/install-jactionlint"
+          bash "$RUNNER_TEMP/install-jactionlint" 2.7.0 "$RUNNER_TEMP"
+      - run: |
+          "$RUNNER_TEMP/jactionlint" --config-file .forgejo/jactionlint.yml .forgejo/workflows/*.yml .forgejo/actions/*/action.yml
+
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: https://github.com/astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+      - run: uvx zizmor==1.32.0 --offline --config .forgejo/zizmor.yml --min-severity medium .forgejo/workflows/*.yml .forgejo/actions/*/action.yml
+
+  hadolint:
+    name: hadolint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: https://github.com/hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          recursive: true
+          failure-threshold: warning

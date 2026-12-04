@@ -1,3 +1,4 @@
+from os import getenv
 from time import sleep
 
 import pytest
@@ -26,13 +27,18 @@ from tests.mockclients.statement_match import MockPdfExtractor, MockStatementMat
 
 
 @pytest.fixture(scope="session")
-def postgres_container():
+def postgres_url():
+    test_database_url = getenv("TEST_DATABASE_URL")
+    if test_database_url:
+        yield test_database_url
+        return
+
     with PostgresContainer("postgres:15-alpine").with_bind_ports(5432, 5434) as postgres:
-        yield postgres
+        yield postgres.get_connection_url()
 
 @pytest.fixture(scope="session", name="engine")
-def engine_fixture(postgres_container: PostgresContainer):
-    engine = create_engine(postgres_container.get_connection_url())
+def engine_fixture(postgres_url: str):
+    engine = create_engine(postgres_url)
     
     for i in range(100):
         try:

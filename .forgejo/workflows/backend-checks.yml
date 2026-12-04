@@ -1,0 +1,29 @@
+name: Backend checks
+
+on:
+  pull_request:
+
+jobs:
+  checks:
+    name: Backend checks
+    runs-on: ubuntu-latest
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/dollar_bridge_test
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: dollar_bridge_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          TZ: UTC
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dollar_bridge_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.forgejo/actions/backend-checks

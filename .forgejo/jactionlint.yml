@@ -1,0 +1,4 @@
+platform: forgejo
+profile: correctness
+rules:
+  unpinned-uses: error

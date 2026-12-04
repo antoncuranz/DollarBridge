@@ -1,0 +1,66 @@
+name: Build and Push Backend
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - '.forgejo/workflows/backend-*.yml'
+      - '.forgejo/actions/backend-checks/**'
+      - 'ci/backend-checks.sh'
+      - 'ci/lib.sh'
+      - '.forgejo/actions/docker-image/**'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.forgejo/workflows/backend-*.yml'
+      - '.forgejo/actions/backend-checks/**'
+      - 'ci/backend-checks.sh'
+      - 'ci/lib.sh'
+      - '.forgejo/actions/docker-image/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # On pull requests, backend-checks.yml already runs on its own (it is a required
+  # status check), so only gate the image on it for pushes to main.
+  checks:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/dollar_bridge_test
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: dollar_bridge_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          TZ: UTC
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dollar_bridge_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.forgejo/actions/backend-checks
+
+  build:
+    needs: checks
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.checks.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: ./.forgejo/actions/docker-image
+        with:
+          image: backend
+          registry-token: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && secrets.REGISTRY_TOKEN || '' }}

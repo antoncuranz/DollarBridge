@@ -1,6 +1,6 @@
 # Shared helpers for the ci/ scripts (sourced, not executed).
 
-# step <command...>: runs one check, as a collapsible group on GitHub Actions
+# step <command...>: runs one check, as a collapsible group in Actions
 step() {
   if [[ -n ${GITHUB_ACTIONS:-} ]]; then
     echo "::group::$*"
