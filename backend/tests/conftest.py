@@ -33,7 +33,7 @@ def postgres_url():
         yield test_database_url
         return
 
-    with PostgresContainer("postgres:15-alpine").with_bind_ports(5432, 5434) as postgres:
+    with PostgresContainer("postgres:19-alpine").with_bind_ports(5432, 5434) as postgres:
         yield postgres.get_connection_url()
 
 @pytest.fixture(scope="session", name="engine")

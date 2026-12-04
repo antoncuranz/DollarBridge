@@ -31,7 +31,7 @@ db:
 	@if ! pg_isready -q -h localhost -p $(DB_PORT); then \
 		echo "starting postgres on :$(DB_PORT)..."; \
 		docker run --rm -d --name money-tracking-db-$(DB_PORT) -e POSTGRES_PASSWORD=postgres \
-			-p $(DB_PORT):5432 postgres:17-alpine >/dev/null; \
+			-p $(DB_PORT):5432 postgres:19-alpine >/dev/null; \
 	fi
 	@until $(PSQL) -qc 'select 1' >/dev/null 2>&1; do sleep 1; done
 	@if [ "$$($(PSQL) -Atc "select to_regclass('public.alembic_version') is not null")" = t ]; then \

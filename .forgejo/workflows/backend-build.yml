@@ -34,7 +34,7 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/dollar_bridge_test
     services:
       postgres:
-        image: postgres:15-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_DB: dollar_bridge_test
           POSTGRES_USER: postgres

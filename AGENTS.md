@@ -41,7 +41,7 @@ CI (`backend-checks.yml` → `ci/backend-checks.sh`, locally `make ci-backend`) 
 Tests:
 
 - Forgejo checks use a PostgreSQL service via `TEST_DATABASE_URL`. Locally,
-  `tests/conftest.py` starts one `postgres:15-alpine` container per session on
+  `tests/conftest.py` starts one `postgres:19-alpine` container per session on
   host port **5434** when that variable is unset.
 - Tables are created from `SQLModel.metadata` (not via Alembic) and dropped/recreated per test.
 - External services (Actual, Quiltt, exchange rates, LLM/PDF statement matching)
