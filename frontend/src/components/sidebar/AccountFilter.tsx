@@ -1,6 +1,6 @@
 import { Swatch } from "@/components/list/Row"
 import { updateAge } from "@/lib/dates"
-import { formatEur, formatGrouped, formatUsd } from "@/lib/money"
+import { formatGrouped, formatUsd } from "@/lib/money"
 import { cn, possessive } from "@/lib/utils"
 import type { Account, AccountBalances, BankAccount } from "@/types"
 import type { ReactNode } from "react"
@@ -179,7 +179,7 @@ export function BankAccountItems({
               connected={bankAccount.plaid_account_id != null}
             />
           }
-          value={formatEur(bankAccount.balance)}
+          value={formatGrouped(bankAccount.balance)}
         />
       ))}
     </>

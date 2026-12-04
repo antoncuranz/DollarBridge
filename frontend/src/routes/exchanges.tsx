@@ -37,6 +37,7 @@ import { formatShortDay } from "@/lib/dates"
 import {
   canProcessPayment,
   exchangeRemainder,
+  newestFirst,
   paymentRemainder,
 } from "@/lib/derive"
 import {
@@ -140,9 +141,11 @@ function ExchangesPage() {
     }
   }, [exchangeSelection, exchanges.length, selected, setExchangeSelection])
 
-  const payments = allPayments
-    .filter(payment => byId.get(payment.account_id)?.active !== false)
-    .sort((a, b) => a.date.localeCompare(b.date))
+  const payments = newestFirst(
+    allPayments.filter(
+      payment => byId.get(payment.account_id)?.active !== false,
+    ),
+  )
   const covered = payments.filter(p => paymentRemainder(p) === 0).length
 
   const month = new Date().toISOString().slice(0, 7)

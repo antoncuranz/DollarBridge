@@ -10,6 +10,7 @@ import {
   hasLargeDeviation,
   matchedRows,
   needsReview,
+  newestFirst,
   paymentRemainder,
   suggestedAmountAfterCredit,
 } from "./derive"
@@ -122,6 +123,18 @@ describe("canProcessPayment", () => {
     expect(canProcessPayment(payment({ exchanges: covered, status: 1 }))).toBe(
       false,
     )
+  })
+})
+
+describe("newestFirst", () => {
+  it("puts the latest payment on top and leaves the input untouched", () => {
+    const payments = [
+      payment({ id: 1, date: "2026-10-17" }),
+      payment({ id: 2, date: "2026-11-17" }),
+      payment({ id: 3, date: "2026-11-02" }),
+    ]
+    expect(newestFirst(payments).map(p => p.id)).toEqual([2, 3, 1])
+    expect(payments.map(p => p.id)).toEqual([1, 2, 3])
   })
 })
 

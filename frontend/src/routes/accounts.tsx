@@ -33,7 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ordinal, updateAge } from "@/lib/dates"
-import { formatEur, formatGrouped, formatUsd } from "@/lib/money"
+import { formatGrouped, formatUsd } from "@/lib/money"
 import { cn, possessive } from "@/lib/utils"
 import type { Account, BankAccount, PlaidConnection } from "@/types"
 import type { ReactNode } from "react"
@@ -419,7 +419,7 @@ function AccountsPage() {
             info={
               <span className="redactable">
                 Total{" "}
-                {formatEur(
+                {formatUsd(
                   bankAccounts.reduce((total, b) => total + b.balance, 0),
                 )}
               </span>
@@ -445,7 +445,7 @@ function AccountsPage() {
                     plaidLabel(bankAccount.plaid_account_id),
                     pays.length > 0 && `pays ${pays.join(", ")}`,
                   ]}
-                  value={formatEur(bankAccount.balance)}
+                  value={formatUsd(bankAccount.balance)}
                   status={
                     <Updated timestamp={bankAccount.last_successful_update} />
                   }

@@ -51,6 +51,13 @@ export function canProcessPayment(payment: Payment): boolean {
   return payment.status === Status.POSTED && paymentRemainder(payment) === 0
 }
 
+/** Newest first, so pending payments, which are usually the latest, lead the list. */
+export function newestFirst<T extends { date: string }>(
+  items: Array<T>,
+): Array<T> {
+  return [...items].sort((a, b) => b.date.localeCompare(a.date))
+}
+
 export function canMarkCashback(transaction: Transaction): boolean {
   return (
     transaction.cashback_exchange_id == null &&
