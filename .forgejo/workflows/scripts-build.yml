@@ -22,11 +22,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository
+        uses: https://data.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: ./.forgejo/actions/docker-image
+      - name: Build, scan, and publish scripts image
+        uses: ./.forgejo/actions/docker-image
         with:
           image: scripts
           registry-token: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && secrets.REGISTRY_TOKEN || '' }}
