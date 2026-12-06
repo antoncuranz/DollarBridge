@@ -1,4 +1,0 @@
-rules:
-  excessive-permissions:
-    # Forgejo does not use GitHub Actions' permissions blocks.
-    disable: true

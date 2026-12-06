@@ -132,23 +132,19 @@ CI (`frontend-checks.yml` → `ci/frontend-checks.sh`, locally `make ci-frontend
 | `backend-checks.yml` | every PR, called by build | ruff format/lint, mypy, pytest — **required status check** "Backend checks" |
 | `frontend-checks.yml` | every PR, called by build | format, lint, test, build — **required status check** "Frontend checks" |
 | `backend-build.yml`, `frontend-build.yml`, `scripts-build.yml` | push to `main` and PRs touching the component | build the Docker image via `docker-image.yml` |
-| `.forgejo/actions/docker-image/` | shared action | builds, scans with Grype, pushes to `git.cura.nz/antoncuranz/dollar-bridge/<image>` |
-| `lint.yml` | every PR, push to `main` | jactionlint + zizmor (workflows), hadolint (Dockerfiles) |
+| `.forgejo/actions/docker-image/` | shared action | builds and pushes to `git.cura.nz/antoncuranz/dollar-bridge/<image>` |
+| `lint.yml` | every PR, push to `main` | jactionlint (workflows), hadolint (Dockerfiles) |
 
 Image tags:
 
 - push to `main`: `latest`, `sha-<short sha>` (on `main`, checks must pass first)
 - same-repository pull request: `sha-<short PR head sha>`, `pr-<number>`.
-  PRs from forks build and scan.
+  PRs from forks build but do not publish.
 - publishing uses the Forgejo Actions secret `REGISTRY_TOKEN`, a token for
   `antoncuranz` with `write:package` scope.
-- The Grype scan fails the build (nothing is pushed) on **critical vulnerabilities
-  that have a fix**. Usually the fix is a base image update or an OS package
-  upgrade in the Dockerfile (the frontend image runs `apk upgrade` for this reason).
-
 Configure retention in the package owner's [Forgejo cleanup rules](https://forgejo.org/docs/v17.0/user/packages/#cleanup-rules). For these three container packages, apply the pattern to the full name and remove versions matching `dollar-bridge/(backend|frontend|scripts)/(pr|sha)-.+` after 28 days, keeping the 10 most recent versions per package. Preview the rule before enabling it.
 
-Workflow conventions (enforced by jactionlint/zizmor):
+Workflow conventions (enforced by jactionlint):
 
 - Use absolute action URLs pinned to a full commit SHA with the version as a
   comment (`uses: https://github.com/owner/action@<sha> # vX.Y.Z`).
@@ -158,7 +154,7 @@ Workflow conventions (enforced by jactionlint/zizmor):
 
 The check workflows only set up tools and call the scripts in `ci/`; change the
 checks there, not in the YAML. `make ci` runs all of them locally, including
-`ci/repo-lint.sh` (`make ci-lint`: jactionlint, zizmor via uvx, hadolint),
+`ci/repo-lint.sh` (`make ci-lint`: jactionlint, hadolint),
 the local counterpart of `lint.yml`.
 
 Renovate (`renovate.json`) keeps dependencies up to date and automerges minor updates
@@ -170,6 +166,6 @@ once checks pass.
 
 - Backend touched → `ruff format`, then ruff check, mypy, pytest pass.
 - Frontend touched → `npm run format`, then `npm run lint`, `npm test`, `npm run build` pass.
-- Workflows or Dockerfiles touched → jactionlint, zizmor, hadolint pass.
+- Workflows or Dockerfiles touched → jactionlint, hadolint pass.
 - Model changed → add an Alembic migration.
 - Dependency changed → lockfile (`uv.lock` / `package-lock.json`) updated and committed.

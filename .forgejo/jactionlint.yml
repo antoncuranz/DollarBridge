@@ -1,4 +1,6 @@
 platform: forgejo
 profile: correctness
+self-hosted-runner:
+  labels: [podman]
 rules:
   unpinned-uses: error
