@@ -9,7 +9,7 @@ dependencies = [
     "fastapi[standard]==0.165.2",
     "gql==4.4.0",
     "ibind==0.2.3",
-    "openai==3.65.0",
+    "openai==3.66.0",
     "paho-mqtt==2.2.0",
     "pebble==5.2.3",
     "plaid-python==47.0.0",
