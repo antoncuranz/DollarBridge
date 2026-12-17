@@ -25,7 +25,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "debugpy==1.8.22",
-    "mypy==2.4.1",
+    "mypy==2.5.0",
     "pytest==9.2.0",
     "pytest-mock==3.17.0",
     "ruff==0.17.7",
