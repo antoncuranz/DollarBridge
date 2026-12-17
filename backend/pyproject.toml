@@ -19,7 +19,7 @@ dependencies = [
     "pydantic-settings==2.16.4",
     "pypdf==7.4.0",
     "python-multipart==0.0.34",
-    "sqlmodel==0.0.50",
+    "sqlmodel==0.0.51",
 ]
 
 [dependency-groups]
