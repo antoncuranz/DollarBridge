@@ -24,9 +24,9 @@ def setup(session: Session):
 
 
 def add_archive(session: Session):
-    session.add_all([Payment(**JANUARY), Payment(**FEBRUARY)])
+    session.add_all([Payment.model_validate(JANUARY), Payment.model_validate(FEBRUARY)])
     session.commit()
-    session.add_all([Transaction(**PAID_JANUARY_1), Transaction(**PAID_JANUARY_2), Transaction(**PAID_FEBRUARY)])
+    session.add_all([Transaction.model_validate(PAID_JANUARY_1), Transaction.model_validate(PAID_JANUARY_2), Transaction.model_validate(PAID_FEBRUARY)])
     session.commit()
 
 
@@ -106,7 +106,7 @@ def test_save_amounts_rejects_foreign_transaction(session: Session, client: Test
 
 
 def test_save_amounts_reports_actual_failures_but_keeps_amounts(session: Session, client: TestClient):
-    session.add_all([Transaction(**dict(TX_1, actual_id="actual_1")), Transaction(**dict(TX_4, actual_id="actual_4"))])
+    session.add_all([Transaction.model_validate(dict(TX_1, actual_id="actual_1")), Transaction.model_validate(dict(TX_4, actual_id="actual_4"))])
     session.commit()
     MockActualClient.fail_on_patch_call = 1
 
