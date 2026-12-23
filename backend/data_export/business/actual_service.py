@@ -40,7 +40,7 @@ class ActualService:
         print("Exporting transaction to Actual: " + str(tx))
         id = str(uuid.uuid4())
         category = os.getenv("ACTUAL_CAT_" + (tx.category or "unknown").upper(), None)
-        amount_eur = tx.amount_eur or self.exchangerate.guess_amount_eur(session, tx) or 0
+        amount_eur = self.exchangerate.guess_amount_eur(session, tx) or 0 if tx.amount_eur is None else tx.amount_eur
 
         if user.super_user:
             actual_tx = self._create_actual_transaction_super_user(tx, id, category, amount_eur)

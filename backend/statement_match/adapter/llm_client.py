@@ -4,10 +4,49 @@ import time
 from typing import Any
 
 from openai import OpenAI
+from openai.types.shared_params import ResponseFormatJSONSchema
 
 from config import config
 
 logger = logging.getLogger(__name__)
+
+RESPONSE_FORMAT: ResponseFormatJSONSchema = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "statement_match",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "transaction_id": {"type": "integer"},
+                            "matched": {"type": "boolean"},
+                            "amount_eur": {"type": ["integer", "null"]},
+                            "confidence": {"type": "number"},
+                            "statement_excerpt": {"type": ["string", "null"]},
+                            "reason": {"type": "string"},
+                        },
+                        "required": [
+                            "transaction_id",
+                            "matched",
+                            "amount_eur",
+                            "confidence",
+                            "statement_excerpt",
+                            "reason",
+                        ],
+                        "additionalProperties": False,
+                    },
+                }
+            },
+            "required": ["results"],
+            "additionalProperties": False,
+        },
+    },
+}
 
 
 class LlmProviderError(Exception):
@@ -31,8 +70,10 @@ class StatementMatchLlmClient:
         try:
             response = client.chat.completions.create(
                 model=self.model,
-                temperature=0,
-                max_tokens=config.statement_match_max_tokens,
+                reasoning_effort="low",
+                max_completion_tokens=config.statement_match_max_tokens,
+                store=False,  # the prompt contains the bank statement
+                response_format=RESPONSE_FORMAT,
                 messages=[
                     {
                         "role": "system",
@@ -40,13 +81,6 @@ class StatementMatchLlmClient:
                     },
                     {"role": "user", "content": prompt},
                 ],
-                extra_body={
-                    "providerOptions": {
-                        "gateway": {
-                            "only": ["vertex", "nebius"],
-                        }
-                    }
-                },
             )
         except Exception as exc:
             raise LlmProviderError("Statement match provider request failed.") from exc
@@ -65,18 +99,6 @@ class StatementMatchLlmClient:
             raise LlmProviderError("Statement match provider returned no content.")
 
         try:
-            return json.loads(self._strip_code_fences(content))
+            return json.loads(content)
         except json.JSONDecodeError as exc:
             raise LlmProviderError("Statement match provider returned invalid JSON.") from exc
-
-    def _strip_code_fences(self, content: str) -> str:
-        stripped = content.strip()
-        if not stripped.startswith("```"):
-            return stripped
-
-        lines = stripped.splitlines()
-        if lines and lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].startswith("```"):
-            lines = lines[:-1]
-        return "\n".join(lines).strip()

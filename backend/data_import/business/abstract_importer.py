@@ -21,8 +21,8 @@ class AbstractImporter(ABC):
         pass
 
     @abc.abstractmethod
-    def import_transactions(self, session: Session, account: Account):
-        pass
+    def import_transactions(self, session: Session, account: Account) -> bool:
+        """Returns whether every transaction could be imported."""
 
     @abc.abstractmethod
     def _make_transaction_args(self, tx, account_id):
@@ -38,15 +38,15 @@ class AbstractImporter(ABC):
             for key, value in args.items():
                 setattr(pending_payment, key, value)
             session.add(pending_payment)
-            session.commit()
+            session.flush()
             return pending_payment
 
         model, created = self.repository.get_or_create_payment(session, args["import_id"], args)
 
         if created:
-            self._send_notification("A Payment could not be matched")
+            session.flush()
+            self._try_send_notification("A Payment could not be matched")
             print("Error: Could not find pending Payment for {}.".format(self._print_tx(tx)))
-            session.commit()
 
         return model
 
@@ -70,6 +70,12 @@ class AbstractImporter(ABC):
         args["posted_date"] = self._posted_date(tx)
         model, _ = self.repository.get_or_create_credit(session, args["import_id"], args)
         return model
+
+    def _try_send_notification(self, msg):
+        try:
+            self._send_notification(msg)
+        except Exception as e:
+            print("Unable to send notification: " + str(e))
 
     # TODO: move somewhere else!
     def _send_notification(self, msg, priority=0):

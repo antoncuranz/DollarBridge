@@ -71,6 +71,8 @@ class TransactionService:
         transaction = self.store.get_transaction(session, user, tx_id)
         if not transaction:
             raise HTTPException(status_code=404)
+        if transaction.status_enum == Transaction.Status.PAID:
+            raise HTTPException(status_code=400, detail="Transaction already paid")
 
         transaction.amount_eur = amount_eur
         session.add(transaction)
@@ -94,6 +96,8 @@ class TransactionService:
             raise HTTPException(status_code=404)
         if not user.super_user and any(tx.account.user_id != user.id for tx in transactions):
             raise HTTPException(status_code=404)
+        if any(tx.status_enum == Transaction.Status.PAID for tx in transactions):
+            raise HTTPException(status_code=400, detail="Transaction already paid")
 
         for transaction in transactions:
             transaction.amount_eur = amount_by_id[require_persisted_id(transaction)]
@@ -153,6 +157,8 @@ class TransactionService:
         transaction = self.store.get_transaction(session, user, tx_id)
         if not transaction:
             raise HTTPException(status_code=404)
+        if transaction.status_enum == Transaction.Status.PAID:
+            raise HTTPException(status_code=400, detail="Transaction already paid")
 
         transaction_id = require_persisted_id(transaction)
         exchange = self.store.get_cashback_exchange(session, transaction_id)

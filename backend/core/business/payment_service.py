@@ -139,17 +139,20 @@ class PaymentService:
             tx.payment = None
             tx.fees_and_risk_eur = None
             session.add(tx)
-        session.commit()
 
-        if super_user == payment.account.user:
-            account_id = require_persisted_id(payment.account)
-            self.data_export.update_transactions(session, super_user, account_id, transactions)
+        # Commit only after Actual is updated: if that fails, the payment stays processed and can be unprocessed again.
+        try:
+            if super_user == payment.account.user:
+                account_id = require_persisted_id(payment.account)
+                self.data_export.update_transactions(session, super_user, account_id, transactions)
 
-        if payment.actual_id is not None:
-            self.data_export.delete_payment(super_user, payment.actual_id)
-            payment.actual_id = None
-            session.add(payment)
+            if payment.actual_id is not None:
+                self.data_export.delete_payment(super_user, payment.actual_id)
+                payment.actual_id = None
             session.commit()
+        except Exception:
+            session.rollback()
+            raise
 
     def delete_payment(self, session: Session, super_user: User, payment_id: int):
         if not super_user.super_user:
@@ -216,6 +219,23 @@ class PaymentService:
 
         payment_id = require_persisted_id(payment)
         exchange_payments = self.store.get_exchange_payments_by_payment(session, payment_id)
+        if sum(ep.amount for ep in exchange_payments) != payment.amount_usd:
+            raise HTTPException(status_code=400, detail="Payment is not fully covered by exchanges")
+
+        # Dollars that cost no EUR must pay for exactly the transactions that cost no EUR, otherwise the
+        # difference would end up as FX cost of an unrelated transaction.
+        neutral_exchanged = self._calc_neutral_sum(exchange_payments)
+        neutral_spent = sum(
+            self.balance_service.calc_transaction_remaining(session, tx) for tx in transactions if tx.amount_eur == 0
+        )
+        if neutral_exchanged != neutral_spent:
+            raise HTTPException(
+                status_code=400,
+                detail="Neutral exchanges (${:.2f}) do not match the transactions with 0 EUR (${:.2f})".format(
+                    neutral_exchanged / 100, neutral_spent / 100
+                ),
+            )
+
         amount_eur = self._calc_payment_amount_eur(exchange_payments)
 
         for tx in transactions:

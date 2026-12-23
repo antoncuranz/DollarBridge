@@ -1,11 +1,14 @@
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
+
 from data_import.business.import_service import ImportService
 from data_import.business.plaid_service import PlaidService
 from models import Account, PlaidAccount, PlaidConnection, User
 
 
-def test_import_uses_utc_cutoff_for_aware_plaid_update(mocker):
+@pytest.mark.parametrize("complete, forecasts", [(True, 1), (False, 0)])
+def test_payment_is_forecast_after_complete_import(mocker, complete, forecasts):
     statement_date = date.today() - timedelta(days=2)
     due_date = date.today() + timedelta(days=2)
     plaid_account = PlaidAccount(
@@ -17,7 +20,7 @@ def test_import_uses_utc_cutoff_for_aware_plaid_update(mocker):
     )
     account = Account(
         id=1, user_id=1, name="Card", institution="Bank",
-        plaid_account_id=1, plaid_account=plaid_account, actual_id=None,
+        plaid_account_id=1, plaid_account=plaid_account, actual_id=None, due_day=1,
     )
     repository = mocker.Mock()
     repository.get_all_accounts.return_value = [account]
@@ -28,12 +31,14 @@ def test_import_uses_utc_cutoff_for_aware_plaid_update(mocker):
     dates.get_next_due_date.return_value = due_date
     dates.get_last_due_date.return_value = statement_date - timedelta(days=25)
     dates.get_statement_date_for_due_date.return_value = statement_date
-    service = ImportService(mocker.Mock(), repository, mocker.Mock(), dates, mocker.Mock())
+    importer = mocker.Mock()
+    importer.import_transactions.return_value = complete
+    service = ImportService(importer, repository, mocker.Mock(), dates, mocker.Mock())
     mocker.patch.object(service, "_send_notification")
 
     service.import_transactions_all_accounts(mocker.Mock())
 
-    repository.create_pending_payment.assert_called_once()
+    assert repository.create_pending_payment.call_count == forecasts
 
 
 def test_plaid_update_preserves_instant_from_non_utc_offset(mocker):

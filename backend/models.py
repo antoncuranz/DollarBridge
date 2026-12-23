@@ -182,7 +182,7 @@ class TransactionBase(SQLModel):
 class Transaction(TransactionBase, table=True):
     account: Account = Relationship()
     payment: Payment | None = Relationship(back_populates="transactions")
-    credits: List["CreditTransaction"] = Relationship()
+    credits: List["CreditTransaction"] = Relationship(cascade_delete=True)
 
 
 class TransactionWithGuessedAmount(TransactionBase):

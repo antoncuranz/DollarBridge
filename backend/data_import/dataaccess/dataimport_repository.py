@@ -3,7 +3,7 @@ from typing import Optional, List
 
 from sqlmodel import Session, col, select, func, true
 
-from models import Account, Transaction, Credit, Payment, PlaidAccount, PlaidConnection
+from models import Account, Transaction, Credit, CreditTransaction, Payment, PlaidAccount, PlaidConnection
 from models import User, BankAccount
 from persistence import require_persisted_id
 
@@ -126,6 +126,23 @@ class DataImportRepository:
         session.add(model)
 
         return model, created
+
+    def move_credits(self, session: Session, source: Transaction, target: Transaction):
+        """Moves applied credits to the transaction replacing the source, at most up to its amount."""
+        session.flush()  # the target may not have an id yet
+        target_id = require_persisted_id(target)
+        remaining = target.amount_usd - sum(ct.amount for ct in target.credits)
+
+        for ct in list(source.credits):
+            amount = min(ct.amount, remaining)
+            if amount > 0:
+                session.add(CreditTransaction(credit_id=ct.credit_id, transaction_id=target_id, amount=amount))
+                remaining -= amount
+            session.delete(ct)
+
+        session.flush()
+        session.expire(source, ["credits"])
+        session.expire(target, ["credits"])
 
     def get_or_create_credit(self, session: Session, import_id: str, args) -> tuple[Credit, bool]:
         model = self.get_credit_by_import_id(session, import_id)

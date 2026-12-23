@@ -28,9 +28,10 @@ class QuilttImporter(AbstractImporter):
         bank_account.balance = int(new_balance * 100)
         session.add(bank_account)
 
-    def import_transactions(self, session: Session, account: Account):
+    def import_transactions(self, session: Session, account: Account) -> bool:
         quiltt_response = self.adapter.get_account_transactions(account.import_id, self._get_token())
 
+        complete = True
         for tx in quiltt_response:
             try:
                 if tx["amount"] > 0:
@@ -46,6 +47,8 @@ class QuilttImporter(AbstractImporter):
             except Exception:
                 print("Error processing quiltt_tx: " + self._print_tx(tx))
                 traceback.print_exc()
+                complete = False
+        return complete
 
     def _make_transaction_args(self, tx, account_id):
         return {

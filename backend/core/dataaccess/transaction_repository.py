@@ -8,8 +8,9 @@ from models import Transaction, User, Account, Payment
 
 class TransactionRepository:
     def get_transaction(self, session: Session, user: User, tx_id: int) -> Optional[Transaction]:
-        stmt = select(Transaction).where(Transaction.id == tx_id)
-        return session.exec(stmt).first()  # TODO: check user!
+        query = (col(Account.user_id) == user.id) if not user.super_user else true()
+        stmt = select(Transaction).join(Account).where(query & (col(Transaction.id) == tx_id))
+        return session.exec(stmt).first()
 
     def get_transaction_account_id(self, session: Session, tx_id: int) -> int | None:
         return session.exec(select(Transaction.account_id).where(Transaction.id == tx_id)).first()
@@ -57,10 +58,12 @@ class TransactionRepository:
         return list(session.exec(stmt).all())
 
     def get_posted_transactions_by_account(self, session: Session, account_id: int) -> List[Transaction]:
+        """Ordered by posting date, which decides the statement; older rows only know the purchase date."""
+        statement_order = func.coalesce(Transaction.posted_date, Transaction.date)
         stmt = (
             select(Transaction)
             .where((Transaction.status == Transaction.Status.POSTED.value) & (Transaction.account_id == account_id))
-            .order_by(col(Transaction.date), col(Transaction.id))
+            .order_by(statement_order, col(Transaction.date), col(Transaction.id))
         )
         return list(session.exec(stmt).all())
 

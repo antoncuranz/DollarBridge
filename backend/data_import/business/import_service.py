@@ -58,11 +58,20 @@ class ImportService:
                 continue
 
             try:
-                self._import_account_transactions(session, account)
+                complete = self._import_account_transactions(session, account)
             except Exception as e:
+                session.rollback()  # a failed session would break the import of the remaining accounts
                 err_msg = "Error importing transactions: " + str(e)
                 print(err_msg)
                 self._send_notification(err_msg)
+                continue
+
+            if not complete:
+                print("Not predicting a payment for Account {}: the import is incomplete".format(account.id))
+                continue
+
+            if account.due_day is None:
+                print("Not predicting a payment for Account {}: no due day set".format(account.id))
                 continue
 
             due_date = self.dates.get_next_due_date(account)
@@ -91,6 +100,7 @@ class ImportService:
                 pending_payment = self.repository.create_pending_payment(
                     session, account, statement_date, last_statement_date, due_date
                 )
+                session.commit()
                 self._send_notification(
                     "Created pending Payment of {}. Please check amount_eur and exchange money.".format(
                         pending_payment.amount_usd / 100
@@ -130,12 +140,13 @@ class ImportService:
         # match_pending_exchanges_in_main_acct()  # TODO: send notification once exchange posted:
         # Exchange posted. Please transfer X to bank account A and Y to bank account B
 
-    def _import_account_transactions(self, session: Session, account: Account):
+    def _import_account_transactions(self, session: Session, account: Account) -> bool:
         account_id = require_persisted_id(account)
-        self.importer.import_transactions(session, account)
+        complete = self.importer.import_transactions(session, account)
         self.exchangerate.fetch_exchange_rates(session, account)
         if account.actual_id is not None:
             self.data_export.export_transactions(session, account.user, account_id)
+        return complete
 
     def _get_pending_payments_in_days(self, session: Session, bank_account: BankAccount, days: int):
         bank_account_id = require_persisted_id(bank_account)

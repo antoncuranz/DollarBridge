@@ -9,6 +9,7 @@ docs: `backend/README.md`, `frontend/README.md`.
 |---|---|
 | `backend/` | FastAPI + SQLModel API (Python 3.15, managed with uv), Alembic migrations, pytest suite |
 | `frontend/` | Vite + React SPA (TanStack Router/Query), served by nginx in production |
+| `docs/concepts.md` | Domain concepts, monthly workflow and FX calculation — read before changing business logic |
 | `scripts/` | Standalone helper scripts (e.g. `amex_import.py`), shipped as their own image |
 | `seed.sql` | Synthetic database dump for local development (`make db`) |
 | `clone_db.sh` | Dumps the production DB (needs 1Password CLI + LAN access) into a local Postgres on port 5433 |

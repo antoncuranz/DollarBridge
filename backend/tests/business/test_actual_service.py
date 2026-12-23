@@ -73,3 +73,16 @@ def test_update_transaction(mocker, amount_eur, expected_actual_amount):
     assert fx_split_call[0] == account
     assert fx_split_call[1].id == "3"
     assert fx_split_call[2]["amount"] == 0
+
+
+@pytest.mark.parametrize("super_user", [True, False])
+@pytest.mark.parametrize("amount_eur,expected_actual_amount", [(1000, -1000), (0, 0), (None, -GUESSED_AMOUNT_EUR)])
+def test_export_transaction_amount(mocker, super_user, amount_eur, expected_actual_amount):
+    actual_mock = mock_actual(mocker)
+    tx = Transaction(**TX_1)
+    tx.amount_eur = amount_eur
+    under_test = ActualService(actual_mock, mock_exchangerate(mocker), mock_repository(mocker, mocker.Mock()))
+
+    under_test.export_transaction(mocker.Mock(), User(id=1, name="alice", super_user=super_user), 1, tx)
+
+    assert actual_mock.create_transaction.call_args.args[1].amount == expected_actual_amount

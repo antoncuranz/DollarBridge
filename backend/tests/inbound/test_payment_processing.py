@@ -381,6 +381,86 @@ def test_payment_processing_deletes_actual_payment_on_final_commit_failure(sqlit
     _assert_payment_not_processed(sqlite_engine, payment.id, [1, 2])
 
 
+def test_payment_processing_rejects_partly_covered_payment(sqlite_engine, sqlite_session: Session, sqlite_client):
+    payment, _ = _setup_tables(sqlite_session, [{"date": "2024-01-01", "amount_eur": 1000, "amount_usd": 1015, "rate": 1.01}])
+    link = sqlite_session.exec(select(ExchangePayment)).one()
+    link.amount -= 1
+    sqlite_session.commit()
+
+    response = sqlite_client.post(f"/api/payments/{payment.id}/process", headers=ALICE_AUTH)
+
+    assert response.status_code == 400
+    assert MockActualClient.created_transactions == []
+    _assert_payment_not_processed(sqlite_engine, payment.id, [1])
+
+
+@pytest.mark.parametrize("neutral_tx_eur, expected_status", [(0, 204), (1000, 400)])
+def test_payment_processing_requires_matching_neutral_amounts(sqlite_engine, sqlite_session: Session, sqlite_client, neutral_tx_eur, expected_status):
+    payment, exchange = _setup_tables(sqlite_session, [
+        {"date": "2024-01-01", "amount_eur": neutral_tx_eur, "amount_usd": 2000, "rate": 1},
+        {"date": "2024-01-02", "amount_eur": 4000, "amount_usd": 4000, "rate": 1},
+        {"date": "2024-01-03", "amount_eur": 4000, "amount_usd": 4000, "rate": 1},
+    ], exchange_rate=0.8)
+    link = sqlite_session.exec(select(ExchangePayment)).one()
+    link.amount = 8000
+    sqlite_session.add(Exchange(id=2, amount_usd=2000, exchange_rate=Decimal(0), amount_eur=0, paid_eur=0))
+    sqlite_session.add(ExchangePayment(exchange_id=2, payment_id=1, amount=2000))
+    sqlite_session.commit()
+
+    response = sqlite_client.post(f"/api/payments/{payment.id}/process", headers=ALICE_AUTH)
+
+    assert response.status_code == expected_status
+    if expected_status == 204:
+        transactions = sqlite_session.exec(select(Transaction).order_by(col(Transaction.id))).all()
+        assert [tx.fees_and_risk_eur for tx in transactions] == [0, 1000, 1000]
+    else:
+        assert "($20.00)" in response.json()["detail"] and "($0.00)" in response.json()["detail"]
+        _assert_payment_not_processed(sqlite_engine, payment.id, [1, 2, 3])
+
+
+def test_payment_processing_selects_transactions_by_posting_date(sqlite_session: Session, sqlite_client):
+    payment, exchange = _setup_tables(sqlite_session, [
+        {"date": "2024-01-14", "amount_eur": 3000, "amount_usd": 3000, "rate": 1},
+        {"date": "2024-01-15", "amount_eur": 5000, "amount_usd": 5000, "rate": 1},
+    ])
+    next_statement, this_statement = sqlite_session.exec(select(Transaction).order_by(col(Transaction.id))).all()
+    next_statement.posted_date = datetime.date(2024, 1, 17)
+    this_statement.posted_date = datetime.date(2024, 1, 15)
+    payment.amount_usd = 5000
+    sqlite_session.exec(select(ExchangePayment)).one().amount = 5000
+    sqlite_session.commit()
+
+    response = sqlite_client.post(f"/api/payments/{payment.id}/process", headers=ALICE_AUTH)
+
+    assert response.status_code == 204
+    assert this_statement.status_enum == Transaction.Status.PAID
+    assert next_statement.status_enum == Transaction.Status.POSTED
+
+
+@pytest.mark.parametrize("failing_call", ["patch_transaction", "delete_transaction"])
+def test_unprocess_can_be_repeated_after_actual_failure(sqlite_engine, sqlite_session: Session, sqlite_client, monkeypatch, failing_call):
+    payment, _ = _setup_tables(sqlite_session, [{"date": "2024-01-01", "amount_eur": 1000, "amount_usd": 1015, "rate": 1.01}])
+    _set_transaction_actual_ids(sqlite_session, [1])
+    url = f"/api/payments/{payment.id}"
+    assert sqlite_client.post(f"{url}/process", headers=ALICE_AUTH).status_code == 204
+
+    def fail(*_):
+        raise Exception("Actual unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(MockActualClient, failing_call, fail)
+        assert sqlite_client.post(f"{url}/unprocess", headers=ALICE_AUTH).status_code == 500
+
+    with Session(sqlite_engine) as session:
+        failed_payment = session.exec(select(Payment)).one()
+        assert failed_payment.status_enum == Payment.Status.PROCESSED
+        assert failed_payment.actual_id is not None
+
+    assert sqlite_client.post(f"{url}/unprocess", headers=ALICE_AUTH).status_code == 204
+    _assert_payment_not_processed(sqlite_engine, payment.id, [1])
+    assert sqlite_client.post(f"{url}/process", headers=ALICE_AUTH).status_code == 204
+
+
 def _setup_tables(session: Session, transactions, credits=[], exchange_rate=1.0):
     for i, tx in enumerate(transactions):
         session.add(Transaction(
