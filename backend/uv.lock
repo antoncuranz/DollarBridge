@@ -913,7 +913,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = "==2.16.4" },
     { name = "pypdf", specifier = "==7.4.2" },
     { name = "python-multipart", specifier = "==0.0.37" },
-    { name = "sqlmodel", specifier = "==0.0.55" },
+    { name = "sqlmodel", specifier = "==0.0.59" },
 ]
 
 [package.metadata.requires-dev]
@@ -1668,16 +1668,16 @@ wheels = [
 
 [[package]]
 name = "sqlmodel"
-version = "0.0.55"
+version = "0.0.59"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
     { name = "sqlalchemy" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1c/08/c05f06517c53a0ccf11c29378aa8296229972b040825d9f5000f7c6ae8b1/sqlmodel-0.0.55.tar.gz", hash = "sha256:5eafecda479470ac04aec1e7970005629d0d51735903a1669a2c823102d14ce9", size = 102508, upload-time = "2026-12-28T18:26:35.39Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/94/04/e9a9efb41d2a62361a7297a646cf51557900073eb7e0c39c7a309ffbcbb9/sqlmodel-0.0.59.tar.gz", hash = "sha256:210ee82a6eea8bd918312f3b3cb583dc5ebbecdfb430229de6f1cc6ef6830f44", size = 103193, upload-time = "2026-12-29T23:27:19.233Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1e/c9/fa2a8719df2bd10ea10b9ea0eee21a208cd6d4207d4b06d729105f89b495/sqlmodel-0.0.55-py3-none-any.whl", hash = "sha256:3073fa4b3faac53bb345b178b8cac50503d086dd1fa980cda5cae80aff91e6da", size = 33681, upload-time = "2026-12-28T18:26:34.252Z" },
+    { url = "https://files.pythonhosted.org/packages/49/de/9198464fc6917c00c4cf6adefe30e557b273174b52797af57ca442b4fb2b/sqlmodel-0.0.59-py3-none-any.whl", hash = "sha256:b5d3eaddf1bf2137544e060c041b171953ef93e1a2381eb012d627975dd5731d", size = 34064, upload-time = "2026-12-29T23:27:17.995Z" },
 ]
 
 [[package]]
